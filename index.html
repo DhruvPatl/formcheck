@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <title>FormCheck</title>
+  </head>
+  <body>
+    <main id="app">
+      <!-- Home: pick a lift and a source -->
+      <section id="home" class="screen">
+        <header class="top">
+          <div class="brand"><span class="dot"></span>FormCheck</div>
+          <button id="historyBtn" class="ghost">History</button>
+        </header>
+
+        <h1>Film the set.<br />Get the truth.</h1>
+        <p class="lede">Rep counts, half-rep calls and form cues for your big lifts, from your phone’s camera. Runs entirely on your phone; no video leaves it.</p>
+
+        <div class="ex-grid" role="radiogroup" aria-label="Exercise">
+          <button class="ex" data-ex="squat" role="radio"><span class="ex-name">Squat</span><span class="ex-sub">depth · heels · hips</span></button>
+          <button class="ex" data-ex="bench" role="radio"><span class="ex-name">Bench</span><span class="ex-sub">touch · lockout · glutes</span></button>
+          <button class="ex" data-ex="rdl" role="radio"><span class="ex-name">RDL</span><span class="ex-sub">hinge · knees · bar path</span></button>
+        </div>
+
+        <div class="card">
+          <h2>Camera setup</h2>
+          <ol id="setupList" class="setup"></ol>
+        </div>
+
+        <div class="card options">
+          <label class="toggle"><input type="checkbox" id="voiceOpt" checked /><span>Spoken rep count &amp; cues</span></label>
+          <label class="toggle"><input type="checkbox" id="recordOpt" /><span>Record annotated clip</span></label>
+          <label class="field">
+            <span>Tracking model</span>
+            <select id="modelOpt">
+              <option value="lite">Lite (fastest)</option>
+              <option value="full" selected>Full (balanced)</option>
+              <option value="heavy">Heavy (most accurate, slow)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="actions">
+          <button id="liveBtn" class="primary">Start live set</button>
+          <label class="secondary" for="fileInput">Analyze a video</label>
+          <input type="file" id="fileInput" accept="video/*" class="sr-only" />
+        </div>
+        <p id="status" class="status" role="status"></p>
+        <p id="offline" class="muted offline" role="status"></p>
+      </section>
+
+      <!-- Running: camera / video with overlay -->
+      <section id="run" class="screen run" hidden>
+        <canvas id="canvas" aria-label="Camera view with pose overlay"></canvas>
+        <video id="video" class="offscreen" playsinline muted></video>
+        <div id="loading" class="loading">Loading pose model…</div>
+        <div class="run-bar">
+          <button id="flipBtn" class="ghost">Flip camera</button>
+          <label id="speedWrap" class="field inline"><span>Speed</span>
+            <select id="speedOpt">
+              <option value="0.25">0.25×</option>
+              <option value="0.5" selected>0.5×</option>
+              <option value="1">1×</option>
+            </select>
+          </label>
+          <button id="endBtn" class="primary">End set</button>
+        </div>
+      </section>
+
+      <!-- Summary after a set -->
+      <section id="summary" class="screen" hidden>
+        <header class="top">
+          <button id="summaryBack" class="ghost">← Home</button>
+          <span id="sumDate" class="muted"></span>
+        </header>
+        <div id="sumBody"></div>
+        <div class="actions">
+          <button id="newSetBtn" class="primary">Next set</button>
+          <button id="copyBtn" class="secondary">Copy summary</button>
+          <button id="clipBtn" class="secondary" hidden>Save clip</button>
+        </div>
+      </section>
+
+      <!-- History -->
+      <section id="history" class="screen" hidden>
+        <header class="top">
+          <button id="historyBack" class="ghost">← Home</button>
+          <button id="clearHistory" class="ghost danger">Clear</button>
+        </header>
+        <h1 class="small">History</h1>
+        <div id="historyList"></div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
