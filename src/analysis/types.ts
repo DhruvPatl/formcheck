@@ -1,6 +1,6 @@
 import type { Body, Joint } from '../pose/body';
 
-export type ExerciseId = 'squat' | 'bench' | 'rdl';
+export type ExerciseId = 'squat' | 'bench' | 'rdl' | 'pushup';
 export type Severity = 'major' | 'minor' | 'info';
 
 /** One form check evaluated on one rep. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bench } from '../src/analysis/bench';
+import { pushup } from '../src/analysis/pushup';
 import { DEFAULT_TRACKER, RepTracker } from '../src/analysis/repTracker';
 import { rdl } from '../src/analysis/rdl';
 import { SetSession } from '../src/analysis/session';
@@ -7,7 +8,7 @@ import { squat } from '../src/analysis/squat';
 import { summarize } from '../src/analysis/summary';
 import type { Analyzer, RepReport } from '../src/analysis/types';
 import type { Body } from '../src/pose/body';
-import { benchPose, makeSet, rdlPose, squatPose, toLandmarks, type SetOpts } from './synth';
+import { benchPose, makeSet, pushupPose, rdlPose, squatPose, toLandmarks, type SetOpts } from './synth';
 
 function run(a: Analyzer, frames: Body[]): RepReport[] {
   const tracker = new RepTracker((b) => a.signal(b), { ...DEFAULT_TRACKER, ...a.thresholds });
@@ -123,6 +124,44 @@ describe('bench', () => {
     const sliced = unrack.slice(unrack.findIndex((f) => f.t > 1000)); // start from bent arms
     const reps = makeSet(benchPose(), { reps: 3 }).map((f) => ({ ...f, t: f.t + sliced[sliced.length - 1].t + 33 }));
     expect(run(bench, [...sliced, ...reps])).toHaveLength(3);
+  });
+});
+
+describe('push-up', () => {
+  const opts = { down: 0.9, up: 0.7 };
+
+  it('passes clean reps', () => {
+    const reps = run(pushup, makeSet(pushupPose(), opts));
+    expect(reps).toHaveLength(5);
+    for (const r of reps) {
+      expect(failing(r)).toEqual([]);
+      expect(r.full).toBe(true);
+    }
+  });
+
+  it('flags half reps', () => {
+    const reps = run(pushup, makeSet(pushupPose({ bottomHeight: 230 }), opts));
+    expect(reps).toHaveLength(5);
+    expect(reps.every((r) => !r.full)).toBe(true);
+    expect(reps[0].cue).toBe('Chest down');
+  });
+
+  it('flags sagging hips (major when bad)', () => {
+    const [mild] = run(pushup, makeSet(pushupPose({ hipSag: 60 }), { ...opts, reps: 1 }));
+    expect(check(mild, 'hips')).toMatchObject({ ok: false, severity: 'minor', cue: 'Squeeze glutes' });
+    const [bad] = run(pushup, makeSet(pushupPose({ hipSag: 100 }), { ...opts, reps: 1 }));
+    expect(check(bad, 'hips')).toMatchObject({ ok: false, severity: 'major' });
+  });
+
+  it('flags piked hips', () => {
+    const [r] = run(pushup, makeSet(pushupPose({ hipSag: -90 }), { ...opts, reps: 1 }));
+    expect(check(r, 'hips')).toMatchObject({ ok: false, cue: 'Hips down' });
+  });
+
+  it('flags a dropping head and hands too far forward', () => {
+    const [r] = run(pushup, makeSet(pushupPose({ headDrop: 120, handsForward: 150 }), { ...opts, reps: 1 }));
+    expect(check(r, 'head').ok).toBe(false);
+    expect(check(r, 'hands')).toMatchObject({ ok: false, bad: 'Hands too far forward' });
   });
 });
 

@@ -36,7 +36,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: 
 .lede { color: var(--muted); line-height: 1.45; margin: 0 0 22px; }
 .muted { color: var(--muted); font-size: 14px; }
 
-.ex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.ex-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
 .ex {
   background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius);
   padding: 16px 12px; text-align: left; display: flex; flex-direction: column; gap: 6px;

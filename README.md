@@ -1,6 +1,6 @@
 # FormCheck
 
-Real-time rep counting and form feedback for **squat, bench press and Romanian deadlift**, from your phone's camera. Prop the phone up side-on, lift, and it counts your reps out loud, calls half reps, cues you mid-set ("Sit deeper", "Heels down", "Bar close"), then gives you a set summary: what you did well, what to fix and why.
+Real-time rep counting and form feedback for **squat, bench press, Romanian deadlift and push-ups**, from your phone's camera. Prop the phone up side-on, lift, and it counts your reps out loud, calls half reps, cues you mid-set ("Sit deeper", "Heels down", "Bar close"), then gives you a set summary: what you did well, what to fix and why.
 
 Everything runs in the browser on the phone (MediaPipe Pose on WebAssembly/WebGL). No video is uploaded anywhere.
 
@@ -9,7 +9,7 @@ Everything runs in the browser on the phone (MediaPipe Pose on WebAssembly/WebGL
 **Live:** pick the lift, tap *Start live set*, set the phone down side-on to you, lift. Tap *End set* for the summary.
 **From a clip:** film the set with the normal camera app, then *Analyze a video*. It's more accurate (full frame rate, no motion blur from a busy phone) and good for reviewing old sets.
 
-Filming tips (these matter more than anything else):
+Filming tips (these matter more than anything else). For push-ups, put the phone on the floor side-on:
 - **Side-on.** A single camera can only judge depth, hinge and bar path from the side.
 - **Whole body in frame**, feet included, phone roughly at hip height (bench height for bench), 2–3 m away.
 - Start each set **standing tall** (or **locked out** for bench). The rep counter only arms once it sees you at the top, so unracking and walking out aren't counted.
@@ -22,6 +22,7 @@ Filming tips (these matter more than anything else):
 | **Squat** | Depth (hip vs. knee, flags half reps), hips shooting up out of the hole, forward lean, heels lifting, bar (≈ shoulders) over midfoot, lockout, descent speed |
 | **Bench** | Range of motion (bar to chest vs. your own lockout height), touch point (too high / too low), glutes off the bench, lockout, where the bar finishes, lowering speed |
 | **RDL** | Hinge depth, knees bending too much (squatting it), hips travelling back, bar drifting from the legs, lockout / leaning back, lowering tempo |
+| **Push-up** | Depth (shoulder drop vs. your own top position, flags half reps), hips sagging or piking, head dropping, hands under shoulders, lockout, lowering speed |
 
 Each set also reports rep speed loss: if your last rep is much slower than your first, you were close to failure.
 
@@ -67,11 +68,11 @@ camera / video ─► MediaPipe Pose Landmarker (33 keypoints, GPU→CPU fallbac
 ```
 
 - `src/pose/`: landmark smoothing, side selection, geometry helpers
-- `src/analysis/`: rep segmentation, the three analyzers, set summary. Pure TypeScript, no DOM, fully unit-tested
+- `src/analysis/`: rep segmentation, the four analyzers, set summary. Pure TypeScript, no DOM, fully unit-tested
 - `src/app/` + `src/main.ts`: camera/video loop, canvas overlay, speech, recording, history (localStorage)
-- `tests/synth.ts`: synthetic lifters built with forward kinematics (good reps plus specific faults such as half reps, heel lift, hips shooting up, squatting the RDL, butt off the bench) so every check has a test
+- `tests/synth.ts`: synthetic lifters built with forward kinematics (good reps plus specific faults such as half reps, heel lift, hips shooting up, squatting the RDL, butt off the bench, sagging push-ups) so every check has a test
 
-Thresholds live at the top of each check in `src/analysis/{squat,bench,rdl}.ts`. Tune them against your own footage.
+Thresholds live at the top of each check in `src/analysis/{squat,bench,rdl,pushup}.ts`. Tune them against your own footage.
 
 ## Roadmap ideas
 

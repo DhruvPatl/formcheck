@@ -113,13 +113,18 @@ export interface BenchFaults {
   buttLift?: number; // px hips rise during the press
   bentStart?: boolean; // start from the rack with bent arms (unrack)
 }
-function elbowIK(s: [number, number], w: [number, number], a: number, b: number): [number, number] {
+function elbowCandidates(s: [number, number], w: [number, number], a: number, b: number): [number, number][] {
   const dx = w[0] - s[0], dy = w[1] - s[1];
   const d = Math.min(Math.hypot(dx, dy), a + b - 0.01);
   const alpha = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d))));
   const base = Math.atan2(dy, dx);
-  const c1: [number, number] = [s[0] + a * Math.cos(base + alpha), s[1] + a * Math.sin(base + alpha)];
-  const c2: [number, number] = [s[0] + a * Math.cos(base - alpha), s[1] + a * Math.sin(base - alpha)];
+  return [
+    [s[0] + a * Math.cos(base + alpha), s[1] + a * Math.sin(base + alpha)],
+    [s[0] + a * Math.cos(base - alpha), s[1] + a * Math.sin(base - alpha)],
+  ];
+}
+function elbowIK(s: [number, number], w: [number, number], a: number, b: number): [number, number] {
+  const [c1, c2] = elbowCandidates(s, w, a, b);
   return c1[1] > c2[1] ? c1 : c2; // elbow hangs toward the floor
 }
 export const benchPose = (f: BenchFaults = {}): PoseFn => (p, phase) => {
@@ -154,3 +159,30 @@ export function toLandmarks(b: Body, w: number, h: number): RawLandmark[] {
   }
   return out;
 }
+
+// ---------- push-up ----------
+export interface PushupFaults {
+  bottomHeight?: number; // px of shoulder height left at the bottom (default 100 = chest near floor)
+  hipSag?: number; // px hips below the shoulder-ankle line (negative = piked)
+  headDrop?: number; // px the head hangs below the body line
+  handsForward?: number; // px hands are placed ahead of the shoulders
+}
+export const pushupPose = (f: PushupFaults = {}): PoseFn => (p) => {
+  const wrist: [number, number] = [900 + (f.handsForward ?? 0), 820];
+  const ankle: [number, number] = [160, 800];
+  const bottomH = f.bottomHeight ?? 100;
+  const shoulder: [number, number] = [900, 820 - (333 - p * (333 - bottomH))];
+  const onLine: [number, number] = [ankle[0] + (shoulder[0] - ankle[0]) * 0.55, ankle[1] + (shoulder[1] - ankle[1]) * 0.55];
+  const hip: [number, number] = [onLine[0], onLine[1] + (f.hipSag ?? 0)];
+  const len = Math.hypot(shoulder[0] - hip[0], shoulder[1] - hip[1]);
+  const ux = (shoulder[0] - hip[0]) / len, uy = (shoulder[1] - hip[1]) / len;
+  const c = elbowCandidates(shoulder, wrist, 170, 165);
+  return {
+    wrist, ankle, shoulder, hip,
+    elbow: c[0][0] < c[1][0] ? c[0] : c[1], // elbows point back toward the feet
+    knee: [(ankle[0] + hip[0]) / 2, (ankle[1] + hip[1]) / 2],
+    ear: [shoulder[0] + ux * 70, shoulder[1] + uy * 70 + (f.headDrop ?? 0)],
+    heel: [ankle[0] - 20, ankle[1] - 25],
+    toe: [ankle[0] + 10, ankle[1] + 25],
+  };
+};
