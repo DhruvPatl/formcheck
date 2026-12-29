@@ -113,6 +113,11 @@ export class RepTracker {
     }
   }
 
+  /** The rep that just locked out, before its settle window has finished. */
+  preview(): RepWindow | null {
+    return this.state === 'settle' ? this.window(this.count + 1) : null;
+  }
+
   /** Call when the set ends: emits a rep that was in its settle window. */
   flush(): RepWindow | null {
     if (this.state === 'settle') {
@@ -152,18 +157,16 @@ export class RepTracker {
     this.history = [];
   }
 
-  private finish(): RepWindow {
+  private window(index: number): RepWindow {
     let bottom = 0;
     this.frames.forEach((f, i) => {
       if (this.signal(f) < this.signal(this.frames[bottom])) bottom = i;
     });
-    const rep: RepWindow = {
-      index: ++this.count,
-      before: this.before,
-      frames: this.frames,
-      after: this.after,
-      bottom,
-    };
+    return { index, before: this.before, frames: this.frames, after: this.after, bottom };
+  }
+
+  private finish(): RepWindow {
+    const rep = this.window(++this.count);
     this.frames = [];
     this.after = [];
     return rep;

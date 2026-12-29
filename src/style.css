@@ -115,3 +115,4 @@ table.reps td { padding: 8px 6px; border-top: 1px solid var(--line); }
 .hist b { font-size: 17px; }
 .hist .score { font-size: 24px; font-weight: 850; color: var(--accent); }
 .offline { text-align: center; margin-top: 4px; }
+.hint { margin: -6px 0 0; line-height: 1.4; }

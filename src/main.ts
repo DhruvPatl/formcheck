@@ -1,6 +1,7 @@
 import './style.css';
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import { ANALYZERS, type ExerciseId } from './analysis';
+import { Coach, type AudioMode } from './analysis/coach';
 import { SetSession } from './analysis/session';
 import { summaryText, type SetSummary } from './analysis/summary';
 import type { RepReport } from './analysis/types';
@@ -14,11 +15,13 @@ import { Voice } from './app/voice';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ---------- preferences ----------
-interface Prefs { exercise: ExerciseId; voice: boolean; record: boolean; model: ModelSize; facing: 'environment' | 'user'; speed: number }
+interface Prefs { exercise: ExerciseId; audio: AudioMode; record: boolean; model: ModelSize; facing: 'environment' | 'user'; speed: number }
 const PREFS_KEY = 'formcheck.prefs.v1';
+const saved = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}');
 const prefs: Prefs = {
-  exercise: 'squat', voice: true, record: false, model: 'full', facing: 'environment', speed: 0.5,
-  ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}'),
+  exercise: 'squat', record: false, model: 'full', facing: 'environment', speed: 0.5,
+  audio: saved.voice === false ? 'off' : 'count', // older versions had an on/off `voice` setting
+  ...saved,
 };
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 
@@ -34,7 +37,7 @@ const status = (msg: string) => ($('status').textContent = msg);
 function renderHome() {
   document.querySelectorAll<HTMLButtonElement>('.ex').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.ex === prefs.exercise)));
   $('setupList').innerHTML = ANALYZERS[prefs.exercise].setup.map((s) => `<li>${s}</li>`).join('');
-  $<HTMLInputElement>('voiceOpt').checked = prefs.voice;
+  $<HTMLSelectElement>('audioOpt').value = prefs.audio;
   $<HTMLInputElement>('recordOpt').checked = prefs.record;
   $<HTMLInputElement>('recordOpt').disabled = !CanvasRecorder.supported();
   $<HTMLSelectElement>('modelOpt').value = prefs.model;
@@ -51,7 +54,7 @@ renderHome();
 setupOffline(prefs.model, offlineStatus);
   }),
 );
-$('voiceOpt').addEventListener('change', (e) => { prefs.voice = (e.target as HTMLInputElement).checked; savePrefs(); });
+$('audioOpt').addEventListener('change', (e) => { prefs.audio = (e.target as HTMLSelectElement).value as AudioMode; savePrefs(); });
 $('recordOpt').addEventListener('change', (e) => { prefs.record = (e.target as HTMLInputElement).checked; savePrefs(); });
 $('modelOpt').addEventListener('change', (e) => {
   prefs.model = (e.target as HTMLSelectElement).value as ModelSize;
@@ -69,6 +72,7 @@ const video = $<HTMLVideoElement>('video');
 const canvas = $<HTMLCanvasElement>('canvas');
 const ctx = canvas.getContext('2d')!;
 const voice = new Voice();
+let coach = new Coach('off');
 const recorder = new CanvasRecorder();
 
 let pose: { landmarker: PoseLandmarker; size: ModelSize } | null = null;
@@ -158,7 +162,7 @@ function begin(m: 'live' | 'file') {
   if (prefs.record && CanvasRecorder.supported()) recorder.start(canvas);
   navigator.wakeLock?.request('screen').then((l) => (wakeLock = l)).catch(() => {});
   running = true;
-  if (m === 'live') voice.say(`${ANALYZERS[prefs.exercise].name}. Ready.`);
+  coach = new Coach(m === 'live' ? prefs.audio : 'off'); // nothing to coach when replaying a clip
   schedule();
 }
 
@@ -187,7 +191,9 @@ function onFrame(now: number, mediaTime: number) {
   const result = pose.landmarker.detectForVideo(video, nextTimestamp());
   const t = mode === 'file' ? mediaTime * 1000 : now;
   const frame = session.push(result.landmarks[0], t, canvas.width, canvas.height);
-  if (frame.rep) onRep(frame.rep);
+  if (session.reps.phase === 'top') voice.play(coach.onReady());
+  if (frame.lockedOut) voice.play(coach.onLockout());
+  if (frame.rep) onRep(frame.rep, frame.resting);
 
   const analyzer = session.analyzer;
   const full = session.reports.filter((r) => r.full).length;
@@ -203,13 +209,10 @@ function onFrame(now: number, mediaTime: number) {
   schedule();
 }
 
-function onRep(rep: RepReport) {
+function onRep(rep: RepReport, resting: boolean) {
   lastRep = rep;
-  voice.enabled = prefs.voice;
   if (navigator.vibrate) navigator.vibrate(rep.full ? 40 : [60, 60, 60]);
-  const n = session!.reports.filter((r) => r.full).length;
-  if (!rep.full) voice.say(`Half rep. ${rep.cue ?? ''}`);
-  else voice.say(rep.cue ? `${n}. ${rep.cue}` : String(n));
+  voice.play(coach.onRep(rep, resting));
 }
 
 async function endSet() {
@@ -228,7 +231,6 @@ async function endSet() {
     status('No reps detected. Check the camera setup tips below: you need to be side-on with the listed joints in frame, and start each set standing (or locked out for bench).');
     return;
   }
-  if (summary.reps) voice.say(summary.fixes[0] ? `Set done. Work on: ${summary.fixes[0].cue}` : 'Set done. Clean set.');
   saveSet(summary);
   renderSummary(summary);
 }

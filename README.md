@@ -1,6 +1,6 @@
 # FormCheck
 
-Real-time rep counting and form feedback for **squat, bench press, Romanian deadlift and push-ups**, from your phone's camera. Prop the phone up side-on, lift, and it counts your reps out loud, calls half reps, cues you mid-set ("Sit deeper", "Heels down", "Bar close"), then gives you a set summary: what you did well, what to fix and why.
+Real-time rep counting and form feedback for **squat, bench press, Romanian deadlift and push-ups**, from your phone's camera. Prop the phone up side-on, lift, and it counts your reps out loud, beeps when a rep doesn't count, then gives you a set summary: what you did well, what to fix and why.
 
 Everything runs in the browser on the phone (MediaPipe Pose on WebAssembly/WebGL). No video is uploaded anywhere.
 
@@ -13,6 +13,7 @@ Filming tips (these matter more than anything else). For push-ups, put the phone
 - **Side-on.** A single camera can only judge depth, hinge and bar path from the side.
 - **Whole body in frame**, feet included, phone roughly at hip height (bench height for bench), 2–3 m away.
 - Start each set **standing tall** (or **locked out** for bench). The rep counter only arms once it sees you at the top, so unracking and walking out aren't counted.
+- **Sound** is *Count only* by default. *Count + coaching* adds a short cue, but only when the same major fault happens twice in a row, only while you're paused at the top, and once per fault per set.
 - Turn on *Record annotated clip* to save the video with the skeleton, bar path and rep calls drawn on. Good for sharing.
 
 ## What it checks
@@ -64,7 +65,7 @@ camera / video ─► MediaPipe Pose Landmarker (33 keypoints, GPU→CPU fallbac
                ─► RepTracker: hysteresis state machine on one angle per lift
                     unarmed ─(at top)─► top ─(descends)─► moving ─(back up)─► settle ─► rep
                ─► Analyzer.evaluate(rep): lift-specific checks on the rep's frames
-               ─► voice cue + overlay, then summarize() → strengths / fixes ranked by severity × frequency
+               ─► Coach (decides what's worth hearing) + overlay, then summarize() → strengths / fixes ranked by severity × frequency
 ```
 
 - `src/pose/`: landmark smoothing, side selection, geometry helpers
