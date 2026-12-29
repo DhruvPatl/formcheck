@@ -8,7 +8,7 @@ import type { Pt } from '../src/pose/geometry';
 
 type Phase = 'down' | 'up' | 'hold';
 /** p = depth of the rep (0 = top, 1 = bottom); u = progress through the phase. */
-export type PoseFn = (p: number, phase: Phase, u: number) => Record<Joint, [number, number]>;
+export type PoseFn = (p: number, phase: Phase, u: number) => Record<Exclude<Joint, 'mouth'>, [number, number]> & { mouth?: [number, number] };
 
 const D = Math.PI / 180;
 const ease = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * u);
@@ -29,7 +29,8 @@ export function makeSet(pose: PoseFn, opts: SetOpts = {}): Body[] {
   const frames: Body[] = [];
   let t = 0;
   const emit = (p: number, phase: Phase, u: number) => {
-    const j = pose(p, phase, u);
+    const raw = pose(p, phase, u);
+    const j: Record<Joint, [number, number]> = { ...raw, mouth: raw.mouth ?? [raw.ear[0] + 20, raw.ear[1] + 25] };
     const pt = (k: Joint): Pt => ({ x: j[k][0], y: j[k][1], v: 0.95 });
     const b = Object.fromEntries((Object.keys(j) as Joint[]).map((k) => [k, pt(k)])) as Record<Joint, Pt>;
     frames.push({
@@ -148,7 +149,7 @@ export const benchPose = (f: BenchFaults = {}): PoseFn => (p, phase) => {
 export function toLandmarks(b: Body, w: number, h: number): RawLandmark[] {
   const out: RawLandmark[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0.1 }));
   const map: Record<Joint, [number, number]> = {
-    ear: [LM.leftEar, LM.rightEar], shoulder: [LM.leftShoulder, LM.rightShoulder],
+    ear: [LM.leftEar, LM.rightEar], mouth: [LM.leftMouth, LM.rightMouth], shoulder: [LM.leftShoulder, LM.rightShoulder],
     elbow: [LM.leftElbow, LM.rightElbow], wrist: [LM.leftWrist, LM.rightWrist],
     hip: [LM.leftHip, LM.rightHip], knee: [LM.leftKnee, LM.rightKnee],
     ankle: [LM.leftAnkle, LM.rightAnkle], heel: [LM.leftHeel, LM.rightHeel], toe: [LM.leftToe, LM.rightToe],
@@ -184,5 +185,52 @@ export const pushupPose = (f: PushupFaults = {}): PoseFn => (p) => {
     ear: [shoulder[0] + ux * 70, shoulder[1] + uy * 70 + (f.headDrop ?? 0)],
     heel: [ankle[0] - 20, ankle[1] - 25],
     toe: [ankle[0] + 10, ankle[1] + 25],
+  };
+};
+
+// ---------- pull-up ----------
+export interface PullupFaults {
+  topGap?: number; // px from the wrists down to the shoulder joint at the top (default 20 = chin well over)
+  hangDistance?: number; // shoulder-to-hand distance in the hang (default 333 = arms straight)
+  swing?: number; // px of hip swing (kipping)
+}
+export const pullupPose = (f: PullupFaults = {}): PoseFn => (p) => {
+  const wrist: [number, number] = [600, 150]; // just below the bar
+  const hangD = f.hangDistance ?? 333;
+  const topGap = f.topGap ?? 20;
+  const shoulder: [number, number] = [600 - 20 * p, wrist[1] + hangD - p * (hangD - topGap)];
+  const hip: [number, number] = [shoulder[0] - 10 + (f.swing ?? 0) * Math.sin(2 * Math.PI * p), shoulder[1] + 300];
+  const knee: [number, number] = [hip[0] + 10, hip[1] + 210];
+  const ankle: [number, number] = [knee[0], knee[1] + 200];
+  return {
+    wrist, shoulder, hip, knee, ankle,
+    elbow: elbowIK(shoulder, wrist, 170, 165),
+    // Adult proportions: the mouth is ~0.4 torso lengths above the shoulder joint.
+    ear: [shoulder[0] + 10, shoulder[1] - 140],
+    mouth: [shoulder[0] + 35, shoulder[1] - 120],
+    heel: [ankle[0] - 20, ankle[1] + 15],
+    toe: [ankle[0] + 40, ankle[1] + 20],
+  };
+};
+
+// ---------- dip ----------
+export interface DipFaults {
+  bottomHeight?: number; // px from the hands up to the shoulder at the bottom (default 95 = below parallel)
+  swing?: number; // px of hip swing
+}
+export const dipPose = (f: DipFaults = {}): PoseFn => (p) => {
+  const wrist: [number, number] = [600, 500]; // hands on the bars
+  const bottomH = f.bottomHeight ?? 95;
+  const shoulder: [number, number] = [600 + 40 * p, wrist[1] - (333 - p * (333 - bottomH))];
+  const c = elbowCandidates(shoulder, wrist, 170, 165);
+  const hip: [number, number] = [shoulder[0] - 20 + (f.swing ?? 0) * Math.sin(2 * Math.PI * p), shoulder[1] + 300];
+  const knee: [number, number] = [hip[0] - 40, hip[1] + 180];
+  const ankle: [number, number] = [knee[0] - 120, knee[1] + 60];
+  return {
+    wrist, shoulder, hip, knee, ankle,
+    elbow: c[0][0] < c[1][0] ? c[0] : c[1], // elbows point back
+    ear: [shoulder[0] + 15, shoulder[1] - 95],
+    heel: [ankle[0] - 20, ankle[1] + 15],
+    toe: [ankle[0] + 40, ankle[1] + 20],
   };
 };

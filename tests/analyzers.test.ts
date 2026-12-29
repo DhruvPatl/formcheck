@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bench } from '../src/analysis/bench';
+import { dip } from '../src/analysis/dip';
+import { chinClearance, pullup } from '../src/analysis/pullup';
 import { pushup } from '../src/analysis/pushup';
 import { DEFAULT_TRACKER, RepTracker } from '../src/analysis/repTracker';
 import { rdl } from '../src/analysis/rdl';
@@ -8,7 +10,7 @@ import { squat } from '../src/analysis/squat';
 import { summarize } from '../src/analysis/summary';
 import type { Analyzer, RepReport } from '../src/analysis/types';
 import type { Body } from '../src/pose/body';
-import { benchPose, makeSet, pushupPose, rdlPose, squatPose, toLandmarks, type SetOpts } from './synth';
+import { benchPose, dipPose, makeSet, pullupPose, pushupPose, rdlPose, squatPose, toLandmarks, type SetOpts } from './synth';
 
 function run(a: Analyzer, frames: Body[]): RepReport[] {
   const tracker = new RepTracker((b) => a.signal(b), { ...DEFAULT_TRACKER, ...a.thresholds });
@@ -162,6 +164,91 @@ describe('push-up', () => {
     const [r] = run(pushup, makeSet(pushupPose({ headDrop: 120, handsForward: 150 }), { ...opts, reps: 1 }));
     expect(check(r, 'head').ok).toBe(false);
     expect(check(r, 'hands')).toMatchObject({ ok: false, bad: 'Hands too far forward' });
+  });
+});
+
+describe('dip', () => {
+  it('passes clean reps', () => {
+    const reps = run(dip, makeSet(dipPose()));
+    expect(reps).toHaveLength(5);
+    for (const r of reps) {
+      expect(failing(r)).toEqual([]);
+      expect(r.full).toBe(true);
+    }
+  });
+
+  it('flags half reps above parallel', () => {
+    const reps = run(dip, makeSet(dipPose({ bottomHeight: 220 })));
+    expect(reps).toHaveLength(5);
+    expect(reps.every((r) => !r.full)).toBe(true);
+    expect(reps[0].cue).toBe('Go deeper');
+  });
+
+  it('flags swinging', () => {
+    const [r] = run(dip, makeSet(dipPose({ swing: 80 }), { reps: 1 }));
+    expect(check(r, 'swing').ok).toBe(false);
+  });
+});
+
+describe('pull-up', () => {
+  // These tests exercise chinClearance() in src/analysis/pullup.ts.
+  it('counts strict reps with the chin over the bar', () => {
+    const reps = run(pullup, makeSet(pullupPose()));
+    expect(reps).toHaveLength(5);
+    for (const r of reps) {
+      expect(failing(r)).toEqual([]);
+      expect(r.full).toBe(true);
+    }
+  });
+
+  it('calls half reps when the chin stays well below the bar', () => {
+    const reps = run(pullup, makeSet(pullupPose({ topGap: 200 })));
+    expect(reps).toHaveLength(5);
+    expect(reps.every((r) => !r.full)).toBe(true);
+    expect(check(reps[0], 'chin')).toMatchObject({ ok: false, severity: 'major' });
+  });
+
+  it('treats a near miss as minor and still counts it', () => {
+    const [r] = run(pullup, makeSet(pullupPose({ topGap: 80 }), { reps: 1 }));
+    expect(check(r, 'chin')).toMatchObject({ ok: false, severity: 'minor' });
+    expect(r.full).toBe(true);
+  });
+
+  it('is not fooled by the mouth only reaching wrist height', () => {
+    // Mouth level with the wrists: the chin is still well under the bar.
+    const [r] = run(pullup, makeSet(pullupPose({ topGap: 120 }), { reps: 1 }));
+    expect(r.full).toBe(false);
+  });
+
+  it('gives the same answer at any camera distance', () => {
+    const near = makeSet(pullupPose(), { reps: 1 })[60];
+    const half = Object.fromEntries(
+      Object.entries(near).map(([k, v]) => [k, typeof v === 'object' ? { ...v, x: v.x / 2, y: v.y / 2 } : v]),
+    ) as unknown as Body;
+    expect(chinClearance(half)).toBeCloseTo(chinClearance(near));
+  });
+
+  it('does not accuse you of a half rep when your face is hidden', () => {
+    const frames = makeSet(pullupPose(), { reps: 1 }).map((f) => ({ ...f, mouth: { ...f.mouth, v: 0.2 } }));
+    const [r] = run(pullup, frames);
+    expect(check(r, 'chin')).toMatchObject({ ok: false, severity: 'info' });
+    expect(r.full).toBe(true);
+    expect(r.score).toBe(100);
+  });
+
+  it('does not count the jump up to the bar as a rep', () => {
+    // Arrive at the bar with bent arms (jumped up), settle into a hang, then 3 reps.
+    const jump = makeSet(pullupPose(), { reps: 1, lead: 0.01, down: 0.01, pause: 0.5, up: 1, hold: 0 });
+    const reps = makeSet(pullupPose(), { reps: 3 }).map((f) => ({ ...f, t: f.t + jump[jump.length - 1].t + 33 }));
+    expect(run(pullup, [...jump.slice(jump.findIndex((f) => f.t > 20)), ...reps])).toHaveLength(3);
+  });
+
+  it('flags not reaching a full hang, kipping, and reports the pull as the concentric', () => {
+    const [r] = run(pullup, makeSet(pullupPose({ hangDistance: 322, swing: 80 }), { reps: 1, down: 0.8, up: 1.5 }));
+    expect(check(r, 'hang').ok).toBe(false);
+    expect(check(r, 'swing').ok).toBe(false);
+    // makeSet's "down" phase is the pull for a pull-up (0.8s), "up" is the lowering (1.5s).
+    expect(r.concentric).toBeLessThan(r.eccentric);
   });
 });
 

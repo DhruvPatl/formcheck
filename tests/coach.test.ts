@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Coach, type AudioMode, type Sound } from '../src/analysis/coach';
 import { SetSession } from '../src/analysis/session';
+import { pullup } from '../src/analysis/pullup';
 import { squat } from '../src/analysis/squat';
 import type { Body } from '../src/pose/body';
-import { makeSet, squatPose, toLandmarks, type SetOpts, type SquatFaults } from './synth';
+import { makeSet, pullupPose, squatPose, toLandmarks, type SetOpts, type SquatFaults } from './synth';
 
 const text = (s: Sound) => (s.kind === 'say' ? s.text : '(beep)');
 
 /** Plays a whole set through the same calls main.ts makes, logging what is heard and when. */
-function hear(mode: AudioMode, frames: Body[]) {
-  const session = new SetSession(squat);
+function hear(mode: AudioMode, frames: Body[], analyzer = squat) {
+  const session = new SetSession(analyzer);
   const coach = new Coach(mode);
   const heard: { t: number; text: string }[] = [];
   const log = (t: number, sounds: Sound[]) => heard.push(...sounds.map((s) => ({ t, text: text(s) })));
@@ -54,6 +55,11 @@ describe('mid-set audio', () => {
 
   it('does not talk over continuous reps', () => {
     expect(hear('coach', set({ heelLift: 40 }, { hold: 0.05 })).words).not.toContain('Heels down');
+  });
+
+  it('counts pull-ups from the hang without false beeps', () => {
+    expect(hear('count', makeSet(pullupPose(), { reps: 3 }), pullup).words).toEqual(['Ready', '1', '2', '3']);
+    expect(hear('count', makeSet(pullupPose({ topGap: 200 }), { reps: 2 }), pullup).words).toEqual(['Ready', '(beep)', '(beep)']);
   });
 
   it('is silent when off', () => {

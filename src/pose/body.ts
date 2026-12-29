@@ -5,6 +5,7 @@ import type { Pt } from './geometry';
 export const LM = {
   nose: 0,
   leftEar: 7, rightEar: 8,
+  leftMouth: 9, rightMouth: 10,
   leftShoulder: 11, rightShoulder: 12,
   leftElbow: 13, rightElbow: 14,
   leftWrist: 15, rightWrist: 16,
@@ -17,16 +18,16 @@ export const LM = {
 
 export type Side = 'left' | 'right';
 
-export const JOINTS = ['ear', 'shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle', 'heel', 'toe'] as const;
+export const JOINTS = ['ear', 'mouth', 'shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle', 'heel', 'toe'] as const;
 export type Joint = (typeof JOINTS)[number];
 
 const INDEX: Record<Side, Record<Joint, number>> = {
   left: {
-    ear: LM.leftEar, shoulder: LM.leftShoulder, elbow: LM.leftElbow, wrist: LM.leftWrist,
+    ear: LM.leftEar, mouth: LM.leftMouth, shoulder: LM.leftShoulder, elbow: LM.leftElbow, wrist: LM.leftWrist,
     hip: LM.leftHip, knee: LM.leftKnee, ankle: LM.leftAnkle, heel: LM.leftHeel, toe: LM.leftToe,
   },
   right: {
-    ear: LM.rightEar, shoulder: LM.rightShoulder, elbow: LM.rightElbow, wrist: LM.rightWrist,
+    ear: LM.rightEar, mouth: LM.rightMouth, shoulder: LM.rightShoulder, elbow: LM.rightElbow, wrist: LM.rightWrist,
     hip: LM.rightHip, knee: LM.rightKnee, ankle: LM.rightAnkle, heel: LM.rightHeel, toe: LM.rightToe,
   },
 };

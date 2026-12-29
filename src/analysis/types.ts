@@ -1,6 +1,6 @@
 import type { Body, Joint } from '../pose/body';
 
-export type ExerciseId = 'squat' | 'bench' | 'rdl' | 'pushup';
+export type ExerciseId = 'squat' | 'bench' | 'rdl' | 'pushup' | 'pullup' | 'dip';
 export type Severity = 'major' | 'minor' | 'info';
 
 /** One form check evaluated on one rep. */
@@ -69,10 +69,18 @@ export interface Analyzer {
   evaluate(rep: RepWindow): RepReport;
 }
 
+/**
+ * Most lifts start with the lowering (eccentric) half. Pull-ups start with the
+ * pull (concentric): the tracker's "first half" is the way up, not down.
+ */
+export interface ReportOptions {
+  concentricFirst?: boolean;
+}
+
 const PENALTY: Record<Severity, number> = { major: 25, minor: 10, info: 0 };
 const RANK: Record<Severity, number> = { major: 2, minor: 1, info: 0 };
 
-export function buildReport(rep: RepWindow, full: boolean, checks: Check[]): RepReport {
+export function buildReport(rep: RepWindow, full: boolean, checks: Check[], opts: ReportOptions = {}): RepReport {
   const start = rep.frames[0].t;
   const bottom = rep.frames[rep.bottom].t;
   const end = rep.frames[rep.frames.length - 1].t;
@@ -83,8 +91,8 @@ export function buildReport(rep: RepWindow, full: boolean, checks: Check[]): Rep
     full,
     score,
     checks,
-    eccentric: (bottom - start) / 1000,
-    concentric: (end - bottom) / 1000,
+    eccentric: (opts.concentricFirst ? end - bottom : bottom - start) / 1000,
+    concentric: (opts.concentricFirst ? bottom - start : end - bottom) / 1000,
     cue: failing.find((c) => c.severity !== 'info')?.cue,
   };
 }
